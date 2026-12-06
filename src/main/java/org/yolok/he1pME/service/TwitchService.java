@@ -12,7 +12,6 @@ import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -36,6 +35,9 @@ public class TwitchService {
     private final WebClient webClient;
 
     private final Map<String, Set<String>> twitchNotificationMap;
+
+    @Value("${twitch.enabled}")
+    private boolean enabled;
 
     @Value("${twitch.api.client.id}")
     private String twitchApiClientId;
@@ -70,6 +72,10 @@ public class TwitchService {
 
     @PostConstruct
     public void init() {
+        if (!enabled) {
+            return;
+        }
+
         getNewAccessToken()
                 .filter(Boolean::booleanValue)
                 .flatMap(success -> {
@@ -95,8 +101,11 @@ public class TwitchService {
         }
     }
 
-    @Async
     public void execute() {
+        if (!enabled) {
+            return;
+        }
+
         if (twitchNotificationMap.isEmpty() || !isExecuting.compareAndSet(false, true)) {
             return;
         }

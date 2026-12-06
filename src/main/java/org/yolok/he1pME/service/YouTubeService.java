@@ -11,7 +11,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -35,6 +34,9 @@ public class YouTubeService {
     private final WebClient webClient;
 
     private final Map<String, Set<String>> youtubeNotificationMap;
+
+    @Value("${youtube.enabled}")
+    private boolean enabled;
 
     @Value("${youtube.api.key}")
     private String youtubeApiKey;
@@ -60,6 +62,10 @@ public class YouTubeService {
 
     @PostConstruct
     public void init() {
+        if (!enabled) {
+            return;
+        }
+
         fetchPlaylistItems(null)
                 .collectList()
                 .subscribe(this::initCache);
@@ -77,8 +83,11 @@ public class YouTubeService {
                 .subscribe(this::initCache);
     }
 
-    @Async
     public void execute() {
+        if (!enabled) {
+            return;
+        }
+
         if (youtubeNotificationMap.isEmpty() || !isExecuting.compareAndSet(false, true)) {
             return;
         }
