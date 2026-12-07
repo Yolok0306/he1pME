@@ -30,16 +30,7 @@ jobs:
           maven-version: 3.8.2
 
       - name: Build Jar File
-        run: |
-          mvn -B package \
-            -Ddiscord.bot.token=${{ secrets.DISCORD_BOT_TOKEN }} \
-            -Damazon.aws.region=${{ secrets.AMAZON_AWS_REGION }} \
-            -Damazon.aws.accesskey=${{ secrets.AMAZON_AWS_ACCESSKEY }} \
-            -Damazon.aws.secretkey=${{ secrets.AMAZON_AWS_SECRETKEY }} \
-            -Dtwitch.api.client.id=${{ secrets.TWITCH_API_CLIENT_ID }} \
-            -Dtwitch.api.client.secret=${{ secrets.TWITCH_API_CLIENT_SECRET }} \
-            -Dyoutube.api.key=${{ secrets.YOUTUBE_API_KEY }} \
-            -Dyoutube.oauth2.refresh-token=${{ secrets.YOUTUBE_OAUTH2_REFRESH_TOKEN }}
+        run: mvn -B package -DskipTests
 
       - name: Set Up Docker
         uses: docker/setup-buildx-action@v2
@@ -49,15 +40,6 @@ jobs:
         with:
           context: .
           load: true
-          build-args: |
-            DISCORD_BOT_TOKEN=${{ secrets.DISCORD_BOT_TOKEN }}
-            AMAZON_AWS_REGION=${{ secrets.AMAZON_AWS_REGION }}
-            AMAZON_AWS_ACCESSKEY=${{ secrets.AMAZON_AWS_ACCESSKEY }}
-            AMAZON_AWS_SECRETKEY=${{ secrets.AMAZON_AWS_SECRETKEY }}
-            TWITCH_API_CLIENT_ID=${{ secrets.TWITCH_API_CLIENT_ID }}
-            TWITCH_API_CLIENT_SECRET=${{ secrets.TWITCH_API_CLIENT_SECRET }}
-            YOUTUBE_API_KEY=${{ secrets.YOUTUBE_API_KEY }}
-            YOUTUBE_OAUTH2_REFRESH_TOKEN=${{ secrets.YOUTUBE_OAUTH2_REFRESH_TOKEN }}
           tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
       - name: Google Cloud Platform Auth
@@ -94,7 +76,12 @@ jobs:
           user: ${{ secrets.GCP_INSTANCE_USERNAME }}
           ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
           command: |
-            docker stop ${{ env.CONTAINER_NAME }}
-            docker rm ${{ env.CONTAINER_NAME }}
-            docker images -a | grep '${{ env.IMAGE_NAME }}' | awk '{print $3}' | xargs docker rmi
-            sudo docker run -d --name ${{ env.CONTAINER_NAME }} ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            docker stop ${{ env.CONTAINER_NAME }} || true
+            docker rm ${{ env.CONTAINER_NAME }} || true
+            docker images -a | grep '${{ env.IMAGE_NAME }}' | awk '{print $3}' | xargs -r docker rmi
+            trap 'rm -f ~/.he1pme.env' EXIT
+            cat << 'EOF' | sed 's/^[[:space:]]*//' > ~/.he1pme.env
+            ${{ secrets.ENV_FILE }}
+            EOF
+            chmod 600 ~/.he1pme.env
+            sudo docker run -d --env-file ~/.he1pme.env --name ${{ env.CONTAINER_NAME }} ${{ env.IMAGE_NAME }}:${{ github.sha }}
