@@ -38,3 +38,6 @@ hs_err_pid*
 
 # AI Agent Context #
 GEMINI.md
+
+# Local Spring Profile #
+src/main/resources/application-local.properties
